@@ -29,3 +29,5 @@ ai-sdet-portfolio/
 │   └── workflows/
 │       └── ai-quality-gate.yml # CI/CD pipeline enforcing evaluation thresholds on PRs
 └── package.json
+
+![Promptfoo AI Evaluation Dashboard showing 100% pass rate across RAG accuracy, hallucination detection, JSON schema validation, and prompt injection tests](./docs/eval-dashboard.png)
