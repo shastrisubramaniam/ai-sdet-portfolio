@@ -1,0 +1,54 @@
+name: AI Quality & Guardrail Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ai-e2e-and-evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Install and start Ollama (Free Local LLM Judge)
+        run: |
+          curl -fsSL https://ollama.com | sh
+          ollama serve &
+          sleep 5
+          ollama pull llama3.2
+
+      - name: Start Express AI Server in background
+        run: |
+          npm start &
+          npx wait-on http://localhost:3000
+
+      - name: Run Promptfoo AI Model Evaluations
+        run: npm run test:eval
+
+      - name: Run Playwright E2E UI Tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright Report on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
