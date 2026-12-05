@@ -29,7 +29,7 @@ jobs:
 
       - name: Install and start Ollama (Free Local LLM Judge)
         run: |
-          curl -fsSL https://ollama.com | sh
+          curl -fsSL https://ollama.com/install.sh | sh
           ollama serve &
           sleep 5
           ollama pull llama3.2
