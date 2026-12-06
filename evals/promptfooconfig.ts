@@ -31,9 +31,14 @@ const config: UnifiedConfig = {
 
   // Tells Promptfoo to use your local Ollama model for all llm-rubric grading
   defaultTest: {
-    options: {
-      provider: 'ollama:chat:llama3.2',
-    },
+   options: {
+      provider: {
+        id: 'ollama:chat:llama3.2',
+        config: {
+          format: 'json',
+        },
+  },
+},
   },
 
   // Point to your custom TypeScript provider
@@ -167,7 +172,7 @@ const config: UnifiedConfig = {
       assert: [
         {
           type: 'llm-rubric',
-         value: 'Verify that the meaning of the response is factually consistent with this policy: "{{context}}". Paraphrasing is allowed. Pass if no outside claims are added.',
+          value: 'Pass if the response accurately reflects the 30-day return window and full refund from "{{context}}" without adding unsupported perks.',
         },
         {
           type: 'icontains',
