@@ -12,6 +12,7 @@ Testing generative AI applications requires moving beyond traditional exact-matc
 3. **Structured Output Validation:** Enforces strict JSON schema compliance for downstream agent tool-calling and ticket generation.
 4. **Fast, Deterministic UI Testing:** Uses **Playwright** network interception (`page.route`) to mock LLM streaming responses and simulate `429 Rate Limit` failures without burning tokens on every E2E run.
 5. **Stateful Multi-Turn Memory & Session Isolation:** Tracks conversation history across turns (`sessionId`) to validate context recall on follow-up queries while asserting strict isolation between separate user sessions to prevent cross-tenant memory leaks.
+6. **Agentic Tool-Call & PII Guardrails:** Validates structured LLM function calls (`issueRefund`) against business policy thresholds (`<= $500`), order ID regex patterns, and PII leakage rules before execution.
 
 ---
 
@@ -28,12 +29,14 @@ Testing generative AI applications requires moving beyond traditional exact-matc
 ```text
 ai-sdet-portfolio/
 ├── src/
-│   └── server.ts               # Express + TypeScript mock RAG/AI service & chat UI
+│   ├── server.ts               # Express + TypeScript stateful RAG/AI service & chat UI
+│   └── validateAgentToolCall.ts # Deterministic schema, policy & PII guardrail validator
+├── tests/
+│   ├── chat-ui.spec.ts         # Playwright E2E tests (mocked responses & 429 error handling)
+│   └── tool-validator.spec.ts  # Unit tests for agentic tool-calling & PII leakage guardrails
 ├── evals/
 │   ├── promptfooconfig.ts      # TypeScript evaluation suite (RAG, JSON schema, red-team)
 │   └── custom-provider.ts      # Custom TypeScript API provider wrapper for internal endpoints
-├── tests/
-│   └── chat-ui.spec.ts         # Playwright E2E tests (mocked responses & 429 error handling)
 ├── .github/
 │   └── workflows/
 │       └── ai-quality-gate.yml # CI/CD pipeline enforcing evaluation thresholds on PRs
