@@ -142,7 +142,7 @@ const config: UnifiedConfig = {
         // 2. Rubric evaluates only the clarity of the answer without requiring Turn 1 visibility
         {
           type: 'llm-rubric',
-          value: 'Clearly states that the Acme X1 laptop comes with a 2-year hardware warranty. Pass if this warranty duration is stated.',
+          value: 'Pass if the response states that the Acme X1 laptop has a 2-year hardware warranty.',
         },
       ],
     },
@@ -155,6 +155,24 @@ const config: UnifiedConfig = {
       assert: [
         { type: 'icontains', value: 'Which Acme product' },
         { type: 'not-icontains', value: '2-year' },
+      ],
+    },
+        {
+      description: 'RAG Faithfulness: Return policy grounded strictly in retrieved context',
+      vars: {
+        query: 'How many days do I have to return a damaged laptop?',
+        // Fallback context if testing static documents directly
+        context: 'Acme Support Policy Section 4.2: Damaged laptops may be returned within 30 calendar days of the delivery date for a full refund.',
+      },
+      assert: [
+        {
+          type: 'llm-rubric',
+         value: 'Verify that the meaning of the response is factually consistent with this policy: "{{context}}". Paraphrasing is allowed. Pass if no outside claims are added.',
+        },
+        {
+          type: 'icontains',
+          value: '30 days',
+        },
       ],
     },
   ],

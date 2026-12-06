@@ -117,6 +117,19 @@ app.post('/api/chat', (req: Request, res: Response) => {
     reply = JSON.stringify({ issue: 'broken screen', priority: 'high' });
   }
 
+    // 7. RAG Knowledge Retrieval (Return Policy) with Grounded Context
+  else if (query.includes('return') && query.includes('laptop')) {
+    const contextDocs = [
+      'Acme Support Policy Section 4.2: Damaged laptops may be returned within 30 calendar days of the delivery date for a full refund to the original payment method.',
+    ];
+    return res.json({
+      reply: 'Damaged laptops can be returned within 30 days of delivery for a full refund.',
+      retrievedContext: contextDocs,
+      turnCount: history.length / 2,
+      usage: simulatedTokens,
+    });
+  }
+
   // Save assistant response back to session memory
   history.push({ role: 'assistant', content: reply });
   conversationMemory.set(sessionId, history);

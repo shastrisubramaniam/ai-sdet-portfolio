@@ -47,6 +47,9 @@ export default class CustomChatProvider implements ApiProvider {
         output: data.reply,
         latencyMs,
         tokenUsage: data.usage,
+        metadata: {
+          context: data.retrievedContext,
+        },
       };
     } catch (err: any) {
       return { error: `Network failure: ${err.message}` };

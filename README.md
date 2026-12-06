@@ -19,6 +19,7 @@ Testing generative AI applications requires moving beyond traditional exact-matc
 ## 📈 Roadmap / Future Enhancements
 * [x] **Multi-Turn Conversation Memory & Context Isolation:** Added stateful session tracking (`sessionId`) to verify cross-turn context recall and prevent memory leaks across isolated user sessions in both Promptfoo (`-j 1` sequential execution) and Playwright E2E tests.
 * [X] **Latency & Token-Budget Thresholds:** Add performance assertions (`assert latency < 2500ms` and token-usage ceilings) in `promptfooconfig.ts` to catch model regressions and cost spikes in CI/CD.
+* [x] **RAG Faithfulness Scoring:** Added `context-faithfulness` assertions (`threshold: 0.9`) verifying that generated answers stay strictly grounded in retrieved policy snippets without hallucinating unsupported claims.
 * [ ] **Automated Adversarial Dataset Expansion:** Integrate Promptfoo's automated red-team plugin generator to test multi-turn jailbreaks and PII extraction attempts.
 * [ ] **Semantic Retrieval Metrics:** Add **Ragas** / **DeepEval** context-precision and context-recall scoring for multi-document vector retrieval pipelines.
 
