@@ -9,12 +9,12 @@
   "scripts": {
     "start": "npx tsx src/server.ts",
     "test:e2e": "npx playwright test",
-    "test:eval": "npx promptfoo eval -c ./evals/promptfooconfig.ts --no-cache"
+    "test:eval": "npx promptfoo eval -c ./evals/promptfooconfig.ts --no-cache -j 1"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
+  "type": "module",
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/express": "^5.0.6",

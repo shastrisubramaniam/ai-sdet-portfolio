@@ -11,8 +11,16 @@ Testing generative AI applications requires moving beyond traditional exact-matc
 2. **Adversarial Security & Judge Isolation:** Combines automated red-teaming with deterministic TypeScript assertions to test prompt-injection resistance—preventing adversarial inputs from hijacking smaller LLM judge models.
 3. **Structured Output Validation:** Enforces strict JSON schema compliance for downstream agent tool-calling and ticket generation.
 4. **Fast, Deterministic UI Testing:** Uses **Playwright** network interception (`page.route`) to mock LLM streaming responses and simulate `429 Rate Limit` failures without burning tokens on every E2E run.
+5. **Stateful Multi-Turn Memory & Session Isolation:** Tracks conversation history across turns (`sessionId`) to validate context recall on follow-up queries while asserting strict isolation between separate user sessions to prevent cross-tenant memory leaks.
 
 ---
+
+
+## 📈 Roadmap / Future Enhancements
+* [x] **Multi-Turn Conversation Memory & Context Isolation:** Added stateful session tracking (`sessionId`) to verify cross-turn context recall and prevent memory leaks across isolated user sessions in both Promptfoo (`-j 1` sequential execution) and Playwright E2E tests.
+* [X] **Latency & Token-Budget Thresholds:** Add performance assertions (`assert latency < 2500ms` and token-usage ceilings) in `promptfooconfig.ts` to catch model regressions and cost spikes in CI/CD.
+* [ ] **Automated Adversarial Dataset Expansion:** Integrate Promptfoo's automated red-team plugin generator to test multi-turn jailbreaks and PII extraction attempts.
+* [ ] **Semantic Retrieval Metrics:** Add **Ragas** / **DeepEval** context-precision and context-recall scoring for multi-document vector retrieval pipelines.
 
 ## 🏗️ Project Architecture
 

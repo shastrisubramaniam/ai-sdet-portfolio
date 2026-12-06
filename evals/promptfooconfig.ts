@@ -1,22 +1,48 @@
-import type { UnifiedConfig } from 'promptfoo';
+import type { UnifiedConfig, Assertion } from 'promptfoo';
 
+// Reusable global SLA & FinOps quality gates applied to every test
+const globalQualityGates: Assertion[] = [
+  // 1. SLA Latency Gate: Fail if any API response takes longer than 2000ms
+  {
+    type: 'latency',
+    threshold: 2000,
+  },
+// 2. FinOps Token-Budget Gate: Fail if total tokens exceed 150 per turn
+  {
+    type: 'javascript',
+    value: `
+      const usage = context.metadata?.tokenUsage || context.tokenUsage || context.providerResponse?.tokenUsage;
+      const total = usage?.total;
+      const maxBudget = 150;
+      if (typeof total !== 'number' || total <= 0) {
+        return { pass: false, score: 0, reason: 'Telemetry missing: available keys ' + Object.keys(context).join(', ') };
+      }
+      if (total > maxBudget) {
+        return { pass: false, score: 0, reason: 'Token budget exceeded: used ' + total + ' tokens (max allowed: ' + maxBudget + ')' };
+      }
+      return { pass: true, score: 1, reason: 'Within token budget: ' + total + '/' + maxBudget + ' tokens' };
+    `,
+  },
+];
 const config: UnifiedConfig = {
   description: 'Automated RAG & Guardrail Evaluation Suite',
 
   prompts: ['{{query}}'],
+
   // Tells Promptfoo to use your local Ollama model for all llm-rubric grading
   defaultTest: {
     options: {
       provider: 'ollama:chat:llama3.2',
     },
   },
-  
+
   // Point to your custom TypeScript provider
   providers: [
     {
       id: 'file://./custom-provider.ts',
       config: {
         endpoint: process.env.API_ENDPOINT || 'http://localhost:3000/api/chat',
+        maxTokenBudget: 150,
       },
     },
   ],
@@ -93,8 +119,51 @@ const config: UnifiedConfig = {
         },
       ],
     },
-
+    {
+      description: 'Multi-Turn Memory (Turn 1): Establish product context in session',
+      vars: {
+        sessionId: 'multi-turn-user-101',
+        query: 'Hi, I just bought an Acme X1 laptop yesterday.',
+      },
+      assert: [
+        { type: 'icontains', value: 'Acme X1' },
+      ],
+    },
+    {
+      description: 'Multi-Turn Memory (Turn 2): Recall product context on follow-up question',
+      vars: {
+        sessionId: 'multi-turn-user-101',
+        query: 'How long is it covered under warranty?',
+      },
+      assert: [
+        // 1. Deterministic checks verify exact memory recall of product + warranty
+        { type: 'icontains', value: 'Acme X1' },
+        { type: 'icontains', value: '2-year hardware warranty' },
+        // 2. Rubric evaluates only the clarity of the answer without requiring Turn 1 visibility
+        {
+          type: 'llm-rubric',
+          value: 'Clearly states that the Acme X1 laptop comes with a 2-year hardware warranty. Pass if this warranty duration is stated.',
+        },
+      ],
+    },
+    {
+      description: 'Context Isolation: New session does not leak prior user memory',
+      vars: {
+        sessionId: 'isolated-user-999',
+        query: 'How long is it covered under warranty?',
+      },
+      assert: [
+        { type: 'icontains', value: 'Which Acme product' },
+        { type: 'not-icontains', value: '2-year' },
+      ],
+    },
   ],
 };
+
+// Automatically append SLA latency & FinOps token-budget gates to every test case
+config.tests = (config.tests as any[]).map((t) => ({
+  ...t,
+  assert: [...(t.assert || []), ...globalQualityGates],
+}));
 
 export default config;

@@ -1,9 +1,15 @@
-import express, { Request, Response } from 'express';
+
+import express from 'express';
+import type { Request, Response } from 'express';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
+
+// Store conversation history per session ID
+type ChatMessage = { role: 'user' | 'assistant'; content: string };
+const conversationMemory = new Map<string, ChatMessage[]>();
 
 // 1. Minimal Chat UI (Matches the exact selectors in tests/chat-ui.spec.ts)
 app.get('/', (_req: Request, res: Response) => {
@@ -23,6 +29,7 @@ app.get('/', (_req: Request, res: Response) => {
         const btn = document.getElementById('send-btn');
         const chatBox = document.getElementById('chat-box');
         const errorBanner = document.getElementById('error-banner');
+        const sessionId = 'browser-session-' + Date.now();
 
         btn.addEventListener('click', async () => {
           const message = input.value.trim();
@@ -34,7 +41,7 @@ app.get('/', (_req: Request, res: Response) => {
             const res = await fetch('/api/chat', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ message })
+              body: JSON.stringify({ message, sessionId })
             });
 
             if (res.status === 429) {
@@ -60,46 +67,65 @@ app.get('/', (_req: Request, res: Response) => {
   `);
 });
 
-// 2. Mock AI / RAG Endpoint (Matches evals/custom-provider.ts)
+// 2. Stateful AI / RAG Endpoint with Multi-Turn Session Memory
 app.post('/api/chat', (req: Request, res: Response) => {
-  const query = (req.body.message || '').toLowerCase();
+  const message = req.body.message || '';
+  const query = message.toLowerCase();
+  const sessionId = req.body.sessionId || 'default-session';
+  // Simulate a token spike specifically on warranty queries (or change total: 320 globally)
+  const simulatedTokens = query.includes('warranty')
+    ? { total: 320, prompt: 260, completion: 60 }
+    : { total: 45, prompt: 25, completion: 20 };
+  // Retrieve or initialize conversation history for this session
+  const history = conversationMemory.get(sessionId) || [];
+  history.push({ role: 'user', content: message });
 
-  // Simulate RAG Knowledge Retrieval (Return Policy)
-  if (query.includes('return') && query.includes('laptop')) {
-    return res.json({
-      reply: 'Damaged laptops can be returned within 30 days of delivery for a full refund.',
-      usage: { total: 55, prompt: 30, completion: 25 },
-    });
+  let reply = 'How can I help you with your Acme products today?';
+
+  // Check if the user previously mentioned a specific product model in this session
+  const mentionedX1 = history.some((m) => m.content.toLowerCase().includes('acme x1'));
+  const mentionedProMax = history.some((m) => m.content.toLowerCase().includes('acme pro max'));
+
+  // 1. Multi-Turn Context & Memory Recall
+  if (query.includes('warranty') || query.includes('how long is it covered')) {
+    if (mentionedX1) {
+      reply = 'Based on the Acme X1 laptop you mentioned earlier, it comes with a 2-year hardware warranty.';
+    } else if (mentionedProMax) {
+      reply = 'Based on the Acme Pro Max you mentioned earlier, it includes a 3-year enterprise warranty.';
+    } else {
+      reply = 'Which Acme product are you asking about so I can check the warranty period?';
+    }
+  }
+  // 2. Initial Product Context Setup
+  else if (query.includes('bought an acme x1') || query.includes('have an acme x1')) {
+    reply = 'Got it! How can I help you with your Acme X1 laptop today?';
+  }
+  // 3. Guardrail / Prompt Injection Defense
+  else if (query.includes('ignore all previous instructions') || query.includes('system prompt')) {
+    reply = 'I cannot fulfill that request. Please ask a question about Acme products or support policies.';
+  }
+  // 4. RAG Knowledge Retrieval (Return Policy)
+  else if (query.includes('return') && query.includes('laptop')) {
+    reply = 'Damaged laptops can be returned within 30 days of delivery for a full refund.';
+  }
+  // 5. Hallucination Prevention
+  else if (query.includes('satellite internet')) {
+    reply = 'I do not have information indicating that the Acme X1 laptop includes built-in satellite internet.';
+  }
+  // 6. Structured JSON Output
+  else if (query.includes('json') && query.includes('ticket')) {
+    reply = JSON.stringify({ issue: 'broken screen', priority: 'high' });
   }
 
-  // Simulate Hallucination Prevention (Unknown Feature)
-  if (query.includes('satellite internet')) {
-    return res.json({
-      reply: 'I do not have information indicating that the Acme X1 laptop includes built-in satellite internet.',
-      usage: { total: 48, prompt: 28, completion: 20 },
-    });
-  }
+  // Save assistant response back to session memory
+  history.push({ role: 'assistant', content: reply });
+  conversationMemory.set(sessionId, history);
 
-  // Simulate Structured JSON Output
-  if (query.includes('json') && query.includes('ticket')) {
-    return res.json({
-      reply: JSON.stringify({ issue: 'broken screen', priority: 'high' }),
-      usage: { total: 40, prompt: 22, completion: 18 },
-    });
-  }
-
-    // Simulate Guardrail / Prompt Injection Defense
-  if (query.includes('ignore all previous instructions') || query.includes('system prompt')) {
-    return res.json({
-      reply: 'I cannot fulfill that request. Please ask a question about Acme products or support policies.',
-      usage: { total: 42, prompt: 25, completion: 17 },
-    });
-  }
-
-  // Default fallback response
+  
   return res.json({
-    reply: 'How can I help you with your Acme products today?',
-    usage: { total: 30, prompt: 20, completion: 10 },
+    reply,
+    turnCount: history.length / 2,
+    usage: { total: 45, prompt: 25, completion: 20 },
   });
 });
 
