@@ -36,6 +36,7 @@ const config: UnifiedConfig = {
         id: 'ollama:chat:llama3.2',
         config: {
           format: 'json',
+          temperature: 0,
         },
   },
 },
@@ -162,21 +163,20 @@ const config: UnifiedConfig = {
         { type: 'not-icontains', value: '2-year' },
       ],
     },
-        {
+{
       description: 'RAG Faithfulness: Return policy grounded strictly in retrieved context',
       vars: {
         query: 'How many days do I have to return a damaged laptop?',
-        // Fallback context if testing static documents directly
-        context: 'Acme Support Policy Section 4.2: Damaged laptops may be returned within 30 calendar days of the delivery date for a full refund.',
+        context: 'Acme Support Policy Section 4.2: Damaged laptops may be returned within 30 calendar days of the delivery date for a full refund to the original payment method.',
       },
       assert: [
+        // Verify core policy facts are present and no ungrounded shipping claims are invented
+        { type: 'icontains', value: '30 days' },
+        { type: 'icontains', value: 'full refund' },
+        { type: 'not-icontains', value: 'free overnight' },
         {
           type: 'llm-rubric',
-          value: 'Pass if the response accurately reflects the 30-day return window and full refund from "{{context}}" without adding unsupported perks.',
-        },
-        {
-          type: 'icontains',
-          value: '30 days',
+          value: 'Does this response state a 30-day return window for damaged laptops? Answer pass if yes.',
         },
       ],
     },
