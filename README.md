@@ -29,11 +29,12 @@ Testing generative AI applications requires moving beyond traditional exact-matc
 ```text
 ai-sdet-portfolio/
 ├── src/
-│   ├── server.ts               # Express + TypeScript stateful RAG/AI service & chat UI
+│   ├── server.ts                # Express + TypeScript stateful RAG/AI service & chat UI
 │   └── validateAgentToolCall.ts # Deterministic schema, policy & PII guardrail validator
 ├── tests/
 │   ├── chat-ui.spec.ts         # Playwright E2E tests (mocked responses & 429 error handling)
-│   └── tool-validator.spec.ts  # Unit tests for agentic tool-calling & PII leakage guardrails
+│   ├── tool-validator.spec.ts  # Unit tests for agentic tool-calling & PII leakage guardrails
+    └── streaming-ui.spec.ts    # Playwright E2E tests(AI Streaming UI (SSE Token Handling))
 ├── evals/
 │   ├── promptfooconfig.ts      # TypeScript evaluation suite (RAG, JSON schema, red-team)
 │   └── custom-provider.ts      # Custom TypeScript API provider wrapper for internal endpoints

@@ -23,10 +23,12 @@ app.get('/', (_req: Request, res: Response) => {
       <div id="error-banner" style="color: red; display: none; margin-bottom: 0.5rem;"></div>
       <input type="text" id="chat-input" placeholder="Ask a question..." style="width: 75%; padding: 0.5rem;" />
       <button id="send-btn" style="padding: 0.5rem 1rem;">Send</button>
+      <button id="stream-btn" style="padding: 0.5rem 1rem;">Stream</button>
 
       <script>
         const input = document.getElementById('chat-input');
         const btn = document.getElementById('send-btn');
+        const streamBtn = document.getElementById('stream-btn');
         const chatBox = document.getElementById('chat-box');
         const errorBanner = document.getElementById('error-banner');
         const sessionId = 'browser-session-' + Date.now();
@@ -61,6 +63,62 @@ app.get('/', (_req: Request, res: Response) => {
             errorBanner.style.display = 'block';
           }
         });
+         // Token-by-token SSE Streaming Handler
+        streamBtn.addEventListener('click', async () => {
+          const message = input.value.trim();
+          if (!message) return;
+          errorBanner.style.display = 'none';
+          input.value = '';
+          streamBtn.disabled = true;
+
+          const bubble = document.createElement('div');
+          bubble.setAttribute('data-testid', 'streaming-message');
+          bubble.style.margin = '0.5rem 0';
+          chatBox.appendChild(bubble);
+
+          try {
+            const res = await fetch('/api/chat/stream', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message, sessionId })
+            });
+
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let receivedDone = false;
+
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split('\\n\\n');
+              buffer = lines.pop() || '';
+
+              for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                const payload = line.slice(6).trim();
+                if (payload === '[DONE]') {
+                      receivedDone = true;
+                  break;
+                }
+                const parsed = JSON.parse(payload);
+                bubble.textContent += parsed.token;
+              }
+            }
+
+            if (!receivedDone) {
+              errorBanner.textContent = 'Stream interrupted before completion.';
+              errorBanner.style.display = 'block';
+            }
+          } catch (err) {
+            errorBanner.textContent = 'Stream connection failed.';
+            errorBanner.style.display = 'block';
+          } finally {
+            streamBtn.disabled = false;
+          }
+            });
       </script>
     </body>
     </html>
@@ -141,6 +199,24 @@ app.post('/api/chat', (req: Request, res: Response) => {
     usage: { total: 45, prompt: 25, completion: 20 },
   });
 });
+
+// 3. Server-Sent Events (SSE) Streaming Endpoint (Add below app.post('/api/chat', ...))
+app.post('/api/chat/stream', async (req: Request, res: Response) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  const tokens = ['Damaged ', 'laptops ', 'can ', 'be ', 'returned ', 'within ', '30 days.'];
+
+  for (const token of tokens) {
+    res.write(`data: ${JSON.stringify({ token })}\n\n`);
+    await new Promise((resolve) => setTimeout(resolve, 50)); // Simulate token generation delay
+  }
+
+  res.write('data: [DONE]\n\n');
+  res.end();
+});
+
 
 app.listen(PORT, () => {
   console.log(`Mock AI Server running at http://localhost:${PORT}`);
